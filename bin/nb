@@ -2,4 +2,5 @@
 # news-brief CLI wrapper — use the app's venv
 set -euo pipefail
 DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+cd "$DIR"
 exec "$DIR/.venv/bin/python" -m newsbrief.cli "$@"
