@@ -29,4 +29,4 @@ NOTIFY_SCRIPT = os.environ.get("NOTIFY_SCRIPT", "/home/iris/bin/notify.sh")
 SITE_URL = os.environ.get("SITE_URL", "https://news.devgnome.com")
 LOCAL_TZ = "America/New_York"
 
-USER_AGENT = "news-brief/0.1 (personal news brief; +https://news.devgnome.com)"
+USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0"

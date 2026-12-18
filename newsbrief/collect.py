@@ -13,6 +13,9 @@ from . import config
 from .db import utcnow
 
 UA_HEADERS = {"User-Agent": config.USER_AGENT, "Accept": "*/*"}
+# Some feeds (Nature) reject a browser-looking UA; a couple of sites (CBC) reject a
+# bot-looking one. fetch_rss retries with this before giving up.
+PLAIN_HEADERS = {"User-Agent": "news-brief/0.1 (personal news brief; +https://news.devgnome.com)", "Accept": "*/*"}
 REDDIT_API = "https://arctic-shift.photon-reddit.com/api/posts/search"
 REDDIT_WINDOW_H = 36
 REDDIT_KEEP_PER_SUB = 14
@@ -70,7 +73,13 @@ def fetch_rss(conn, source) -> int:
     parsed = feedparser.parse(r.content)
     entries = parsed.entries[:40]
     if not entries and parsed.bozo and not getattr(parsed, "version", ""):
-        raise ValueError("not a valid feed")
+        # some feeds serve a browser-UA block page; retry with the plain UA
+        r = requests.get(source["url"], headers=PLAIN_HEADERS, timeout=25)
+        r.raise_for_status()
+        parsed = feedparser.parse(r.content)
+        entries = parsed.entries[:40]
+        if not entries and parsed.bozo and not getattr(parsed, "version", ""):
+            raise ValueError("not a valid feed")
     n = 0
     for e in entries:
         title = strip_html(e.get("title", ""), 300)

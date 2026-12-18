@@ -29,10 +29,16 @@ SEED_SOURCES = [
     # --- local (Virginia / New River Valley / Radford) ----------------------
     ("Cardinal News", "https://cardinalnews.org/feed/", "local", "rss"),
     ("Virginia Mercury", "https://virginiamercury.com/feed/", "local", "rss"),
-    ("Roanoke Times (local)", "https://roanoke.com/search/?f=rss&t=article&c=news/local", "local", "rss"),
+    ("Roanoke Times (Google News)", "https://news.google.com/rss/search?q=site%3Aroanoke.com+when%3A2d&hl=en-US&gl=US&ceid=US:en", "local", "rss"),
     ("WSLS 10 (Roanoke)", "https://www.wsls.com/arc/outboundfeeds/rss/?outputType=xml", "local", "rss"),
     ("WDBJ7 (Roanoke)", "https://www.wdbj7.com/arc/outboundfeeds/rss/", "local", "rss"),
     ("WVVA (Bluefield)", "https://www.wvva.com/arc/outboundfeeds/rss/", "local", "rss"),
+    ("City of Radford News", "https://www.radfordva.gov/RSSFeed.aspx?ModID=1&CID=All-newsflash.xml", "local", "rss"),
+    ("City of Radford Alerts", "https://www.radfordva.gov/RSSFeed.aspx?ModID=63&CID=All-0", "local", "rss"),
+    ("City of Radford Calendar", "https://www.radfordva.gov/RSSFeed.aspx?ModID=58&CID=All-calendar.xml", "local", "rss"),
+    ("VT News (Google News)", "https://news.google.com/rss/search?q=site%3Anews.vt.edu+when%3A3d&hl=en-US&gl=US&ceid=US:en", "local", "rss"),
+    ("VT Notices & IT (Google News)", "https://news.google.com/rss/search?q=site%3Anews.vt.edu%2Fnotices+when%3A14d&hl=en-US&gl=US&ceid=US:en", "local", "rss"),
+    ("Radford University News (Google News)", "https://news.google.com/rss/search?q=site%3Aradford.edu+when%3A7d&hl=en-US&gl=US&ceid=US:en", "local", "rss"),
     (
         "Google News: Radford / NRV",
         "https://news.google.com/rss/search?q=(%22Radford%2C+Virginia%22+OR+%22New+River+Valley%22+OR+%22Radford+University%22)+when:3d&hl=en-US&gl=US&ceid=US:en",
