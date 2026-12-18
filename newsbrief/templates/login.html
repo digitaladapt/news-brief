@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}News Brief — Log in{% endblock %}
+{% block content %}
+<div class="login-box">
+  <h1>News<span>Brief</span></h1>
+  <form method="post" action="/login">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" autofocus required>
+    {% if error %}<p class="err">{{ error }}</p>{% endif %}
+    <button type="submit">Enter</button>
+  </form>
+</div>
+{% endblock %}

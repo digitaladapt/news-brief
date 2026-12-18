@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}News Brief — Sources{% endblock %}
+{% block content %}
+<header class="brief-head">
+  <p class="kicker">Sources</p>
+  <h1>Feeds &amp; communities</h1>
+  <p class="intro">{{ sources|selectattr('enabled')|list|length }} enabled of {{ sources|length }}.
+  The curator reads every enabled source each day; weights and taste live in the <a href="/taste">taste profile</a>.</p>
+</header>
+
+{% if msg %}<p class="flash">{% if msg == 'added' %}Source added.{% elif msg == 'duplicate' %}That URL is already in the list.{% else %}Could not add that source.{% endif %}</p>{% endif %}
+
+<table class="src-table">
+  <thead><tr><th>Source</th><th>Section</th><th>Kind</th><th>Last fetch</th><th></th></tr></thead>
+  <tbody>
+  {% for s in sources %}
+  <tr class="{{ '' if s.enabled else 'off' }}">
+    <td><span class="sname">{{ s.name }}</span><br><span class="surl">{{ s.url[:90] }}</span></td>
+    <td><span class="tag">{{ s.section }}</span></td>
+    <td class="muted">{{ s.kind }}</td>
+    <td class="sstat {% if s.last_status and s.last_status.startswith('error') %}err{% endif %}">{{ s.last_fetch_age }}<br><span class="muted">{{ s.last_status or '—' }}</span></td>
+    <td class="actions">
+      <form method="post" action="/sources/{{ s.id }}/toggle"><button type="submit" class="mini">{{ 'Disable' if s.enabled else 'Enable' }}</button></form>
+      <form method="post" action="/sources/{{ s.id }}/delete" onsubmit="return confirm('Delete {{ s.name|e }} and its items?')"><button type="submit" class="mini danger">Delete</button></form>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<section class="note-box">
+  <h2 class="sec-title">Add a source</h2>
+  <form method="post" action="/sources/add" class="add-form">
+    <input name="name" placeholder="Name" required>
+    <input name="url" placeholder="https://example.com/feed.xml   (or subreddit name for kind=reddit)" required>
+    <select name="section">
+      {% for k, v in section_labels.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+    </select>
+    <select name="kind"><option value="rss">rss</option><option value="reddit">reddit</option><option value="kev">kev</option></select>
+    <button type="submit">Add</button>
+  </form>
+</section>
+{% endblock %}

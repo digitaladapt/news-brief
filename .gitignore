@@ -1,0 +1,8 @@
+.venv/
+data/
+logs/
+news-brief.env
+host.env
+.env
+__pycache__/
+*.pyc

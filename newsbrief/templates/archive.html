@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}News Brief — Archive{% endblock %}
+{% block content %}
+<header class="brief-head">
+  <p class="kicker">Archive</p>
+  <h1>Past briefs</h1>
+</header>
+{% if not briefs %}
+  <p class="muted">No briefs yet.</p>
+{% else %}
+<ul class="archive-list">
+  {% for b in briefs %}
+  <li>
+    <a href="/b/{{ b.date }}"><span class="adate">{{ b.date }}</span>
+      <span class="ameta">{{ b.count }} items{% if b.status != 'ready' %} · draft{% endif %}{% if b.intro %} — {{ b.intro[:110] }}{% endif %}</span></a>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

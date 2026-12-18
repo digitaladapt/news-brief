@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}News Brief{% endblock %}
+{% block content %}
+<header class="brief-head">
+  <p class="kicker">News Brief</p>
+  <h1>{% if not_found %}No brief for {{ not_found }}{% else %}No brief yet{% endif %}</h1>
+  <p class="intro">{% if not_found %}That date has no brief. Try the <a href="/archive">archive</a>.{% else %}The first daily brief will appear here once the curator publishes it.{% endif %}</p>
+</header>
+{% endblock %}

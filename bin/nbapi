@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# nbapi — call the news-brief API with auth. Usage:
+#   nbapi /api/stats
+#   nbapi "/api/candidates?hours=30" -o /tmp/cand.json
+#   nbapi /api/briefs -X POST -H "Content-Type: application/json" -d @/tmp/brief.json
+set -euo pipefail
+DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+TOKEN=$(grep '^API_TOKEN=' "$DIR/news-brief.env" | cut -d= -f2-)
+BASE="${NEWS_BRIEF_API:-http://127.0.0.1:9130}"
+path="${1:?usage: nbapi /api/path [curl args...]}"
+shift
+exec curl -sS -m 180 -H "Authorization: Bearer $TOKEN" "$BASE$path" "$@"

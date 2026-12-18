@@ -1,0 +1,41 @@
+networks:
+  public:
+    external: true
+
+services:
+  news-brief:
+    container_name: news-brief
+    build: .
+    env_file:
+      - news-brief.env
+    environment:
+      NEWS_BRIEF_HOST: 0.0.0.0
+      NEWS_BRIEF_PORT: "9130"
+      NEWS_BRIEF_DATA: /data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:9130/api/health', timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    image: digitaladapt/news-brief:latest
+    init: true
+    labels:
+      - homepage.group=Services
+      - homepage.name=News Brief
+      - homepage.icon=feed
+      - homepage.href=https://news.devgnome.com
+      - kuma.__web="https://news.devgnome.com/api/health"
+    logging:
+      driver: syslog
+      options:
+        tag: news-brief
+    networks:
+      - public
+    ports:
+      - "9130:9130"
+    restart: unless-stopped
+    user: ${USER_ID}:${GROUP_ID}
+    volumes:
+      - ./data:/data
+      - /home/iris/bin/notify.sh:/home/iris/bin/notify.sh:ro

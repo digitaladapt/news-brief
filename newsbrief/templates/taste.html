@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}News Brief — Taste{% endblock %}
+{% block content %}
+<header class="brief-head">
+  <p class="kicker">Taste profile</p>
+  <h1>What the curator thinks you like</h1>
+  <p class="intro">Edited by the agent as it reads your feedback. Last updated {{ taste.updated_at }} ({{ taste.updated_by }}).</p>
+</header>
+
+<pre class="taste-text">{{ taste.content }}</pre>
+
+<section class="section">
+  <h2 class="sec-title">Feedback log</h2>
+  {% if not feedback %}<p class="muted">No feedback yet — use the buttons under items in a brief, or the note box at the bottom.</p>{% endif %}
+  <ul class="fb-log">
+  {% for f in feedback %}
+    <li class="{{ 'unprocessed' if not f.processed_at else 'processed' }}">
+      <span class="fdate">{{ f.brief_date or '—' }}</span>
+      {% if f.kind == 'note' %}<span class="fkind">note</span> {{ f.note }}
+      {% else %}<span class="fkind">{{ f.kind }}:{{ f.value or 'cleared' }}</span>
+        {% if f.item_title %}<span class="ftitle">{{ f.item_title[:90] }}{% if f.source %} <em>({{ f.source }})</em>{% endif %}</span>{% endif %}
+        {% if f.note %} — {{ f.note }}{% endif %}
+      {% endif %}
+      {% if f.processed_at %}<span class="fp">folded in</span>{% else %}<span class="fp new">new</span>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+
+<section class="section">
+  <h2 class="sec-title">Taste history</h2>
+  <ul class="fb-log">
+  {% for h in history %}
+    <li class="processed"><span class="fdate">{{ h.created_at }}</span><span class="fkind">{{ h.n }}</span> chars {% if h.note %}— {{ h.note }}{% endif %}</li>
+  {% endfor %}
+  </ul>
+</section>
+{% endblock %}

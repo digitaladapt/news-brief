@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}News Brief — {{ b.date }}{% endblock %}
+{% block content %}
+<header class="brief-head">
+  <p class="kicker">{% if b.date == today %}Today’s brief{% else %}Brief{% endif %}{% if b.status == 'draft' %} · <span class="draft">draft</span>{% endif %}</p>
+  <h1>{{ b.date_human }}</h1>
+  {% if b.intro %}<p class="intro">{{ b.intro }}</p>{% endif %}
+</header>
+
+{% for key, label, items in sections %}
+<section class="section">
+  <h2 class="sec-title">{{ label }}</h2>
+  {% for it in items %}
+  <article class="item" data-item="{{ it.item_id }}" data-brief="{{ b.id }}">
+    <div class="item-meta">
+      <span class="src">{{ it.source }}</span>
+      {% if it.age %}<span class="dot">·</span><span>{{ it.age }}</span>{% endif %}
+      {% if it.score is not none %}
+      <span class="dot">·</span><span>▲ {{ it.score }}{% if it.comments is not none %} · {{ it.comments }} comments{% endif %}</span>
+      {% endif %}
+    </div>
+    <h3 class="item-title"><a href="{{ it.link }}" target="_blank" rel="noopener">{{ it.title }}</a></h3>
+    <p class="summary">{{ it.summary }}</p>
+    {% if it.why %}<p class="why">{{ it.why }}</p>{% endif %}
+    <div class="fb" data-item="{{ it.item_id }}" data-brief="{{ b.id }}">
+      <button type="button" class="fb-btn fb-up {{ 'on' if it.feedback.sentiment == 'up' else '' }}" data-kind="sentiment" data-value="up" title="Good pick">👍 Good</button>
+      <button type="button" class="fb-btn fb-down {{ 'on' if it.feedback.sentiment == 'down' else '' }}" data-kind="sentiment" data-value="down" title="Not for me">👎 Not for me</button>
+      <span class="vsep"></span>
+      <button type="button" class="fb-btn fb-more {{ 'on' if it.feedback.volume == 'more' else '' }}" data-kind="volume" data-value="more" title="More like this">↑ More like this</button>
+      <button type="button" class="fb-btn fb-less {{ 'on' if it.feedback.volume == 'less' else '' }}" data-kind="volume" data-value="less" title="Less like this">↓ Less like this</button>
+      {% if it.discussion %}<a class="disc" href="{{ it.discussion }}" target="_blank" rel="noopener">discussion ↗</a>{% endif %}
+      <span class="saved" aria-live="polite"></span>
+    </div>
+  </article>
+  {% endfor %}
+</section>
+{% endfor %}
+
+<section class="note-box">
+  <form id="note-form" data-brief="{{ b.id }}">
+    <label for="note">Tell the curator anything — “more local news”, “the Reddit picks were great”, “drop source X”…</label>
+    <textarea id="note" rows="2" placeholder="Feedback for this brief…"></textarea>
+    <div class="note-actions">
+      <button type="submit">Send feedback</button>
+      <span class="saved" id="note-saved" aria-live="polite"></span>
+    </div>
+  </form>
+</section>
+
+<footer class="brief-foot">
+  {% if prev_date %}<a href="/b/{{ prev_date }}">← {{ prev_date }}</a>{% else %}<span></span>{% endif %}
+  <a href="/archive">All briefs</a>
+  {% if next_date %}<a href="/b/{{ next_date }}">{{ next_date }} →</a>{% else %}<span></span>{% endif %}
+</footer>
+{% endblock %}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{% block title %}News Brief{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <a class="brand" href="/">News<span>Brief</span></a>
+    <nav>
+      <a href="/" class="{{ 'active' if nav == 'today' else '' }}">Today</a>
+      <a href="/archive" class="{{ 'active' if nav == 'archive' else '' }}">Archive</a>
+      <a href="/sources" class="{{ 'active' if nav == 'sources' else '' }}">Sources</a>
+      <a href="/taste" class="{{ 'active' if nav == 'taste' else '' }}">Taste</a>
+      <a href="/logout" class="logout">Log out</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+{% block content %}{% endblock %}
+</main>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

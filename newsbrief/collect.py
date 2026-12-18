@@ -1,0 +1,242 @@
+"""Source collectors: RSS/Atom feeds, Reddit (Arctic Shift), CISA KEV."""
+import fcntl
+import html
+import json
+import re
+import time
+from datetime import datetime, timedelta, timezone
+
+import feedparser
+import requests
+
+from . import config
+from .db import utcnow
+
+UA_HEADERS = {"User-Agent": config.USER_AGENT, "Accept": "*/*"}
+REDDIT_API = "https://arctic-shift.photon-reddit.com/api/posts/search"
+REDDIT_WINDOW_H = 36
+REDDIT_KEEP_PER_SUB = 14
+
+
+def strip_html(text: str, limit: int = 400) -> str:
+    if not text:
+        return ""
+    t = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", text)
+    t = re.sub(r"(?s)<[^>]+>", " ", t)
+    t = html.unescape(t)
+    t = re.sub(r"\s+", " ", t).strip()
+    return t[:limit]
+
+
+def _iso_from_struct(st) -> str | None:
+    if not st:
+        return None
+    try:
+        return datetime(*st[:6], tzinfo=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except Exception:
+        return None
+
+
+def _iso_from_epoch(ts) -> str | None:
+    try:
+        return datetime.fromtimestamp(int(ts), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except Exception:
+        return None
+
+
+def _upsert_item(conn, source_id, external_id, title, link, discussion_url, author,
+                 snippet, published_at, score=None, num_comments=None):
+    conn.execute(
+        """
+        INSERT INTO items (source_id, external_id, title, link, discussion_url, author,
+                           snippet, published_at, first_seen, score, num_comments)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(source_id, external_id) DO UPDATE SET
+            title = excluded.title,
+            link = COALESCE(excluded.link, items.link),
+            snippet = CASE WHEN length(COALESCE(excluded.snippet,'')) > 0
+                           THEN excluded.snippet ELSE items.snippet END,
+            score = COALESCE(excluded.score, items.score),
+            num_comments = COALESCE(excluded.num_comments, items.num_comments)
+        """,
+        (source_id, external_id, title[:500], link, discussion_url, (author or "")[:120],
+         snippet or "", published_at, utcnow(), score, num_comments),
+    )
+
+
+def fetch_rss(conn, source) -> int:
+    r = requests.get(source["url"], headers=UA_HEADERS, timeout=25)
+    r.raise_for_status()
+    parsed = feedparser.parse(r.content)
+    entries = parsed.entries[:40]
+    if not entries and parsed.bozo and not getattr(parsed, "version", ""):
+        raise ValueError("not a valid feed")
+    n = 0
+    for e in entries:
+        title = strip_html(e.get("title", ""), 300)
+        link = e.get("link") or ""
+        if not title:
+            continue
+        ext_id = str(e.get("id") or link or title)[:500]
+        published = _iso_from_struct(e.get("published_parsed") or e.get("updated_parsed"))
+        if not published:
+            published = _iso_from_epoch(e.get("created_parsed")) if e.get("created_parsed") else None
+        summary = e.get("summary") or ""
+        if not summary and e.get("content"):
+            summary = e["content"][0].get("value", "")
+        snippet = strip_html(summary, 400)
+        _upsert_item(conn, source["id"], ext_id, title, link, None,
+                     e.get("author", ""), snippet, published or utcnow())
+        n += 1
+    return n
+
+
+def _reddit_get(params, tries=4):
+    delay = 2.0
+    for attempt in range(tries):
+        r = requests.get(REDDIT_API, params=params, headers=UA_HEADERS, timeout=45)
+        if r.status_code == 200:
+            try:
+                data = (r.json() or {}).get("data")
+                if data is not None:
+                    return data
+            except ValueError:
+                pass
+        # 422 with "Timeout. Maybe slow down a bit" or transient error
+        if r.status_code not in (200, 422, 429, 500, 502, 503, 504):
+            raise ValueError(f"reddit api {r.status_code}: {r.text[:120]}")
+        time.sleep(delay)
+        delay *= 2
+    raise ValueError("reddit api busy (gave up after retries)")
+
+
+def fetch_reddit(conn, source) -> int:
+    sub = source["url"].strip().strip("/").replace("r/", "")
+    after = (datetime.now(timezone.utc) - timedelta(hours=REDDIT_WINDOW_H)).strftime("%Y-%m-%dT%H:%M:%S")
+    data = _reddit_get({
+        "subreddit": sub,
+        "limit": 100,
+        "sort": "desc",
+        "sort_type": "created_utc",
+        "after": after,
+    })
+    posts = []
+    for p in data or []:
+        title = (p.get("title") or "").strip()
+        if not title or title.startswith("[ Removed") or title in ("[removed]", "[deleted]"):
+            continue
+        if (p.get("author") or "") in ("[deleted]", "AutoModerator"):
+            continue
+        posts.append(p)
+    posts.sort(key=lambda p: ((p.get("score") or 0) + 2 * (p.get("num_comments") or 0)), reverse=True)
+    posts = posts[:REDDIT_KEEP_PER_SUB]
+    n = 0
+    for p in posts:
+        permalink = p.get("permalink") or ""
+        discussion = "https://www.reddit.com" + permalink if permalink else None
+        url = p.get("url") or ""
+        if "/comments/" in url:
+            link = url
+        elif url:
+            link = url
+        else:
+            link = discussion
+        selftext = strip_html(p.get("selftext") or "", 360)
+        snippet = selftext if selftext else ""
+        if p.get("is_self") is False and not snippet:
+            snippet = ""
+        _upsert_item(
+            conn, source["id"], "t3_" + str(p.get("id")), title, link, discussion,
+            "u/" + (p.get("author") or ""), snippet,
+            _iso_from_epoch(p.get("created_utc")) or utcnow(),
+            score=p.get("score"), num_comments=p.get("num_comments"),
+        )
+        n += 1
+    time.sleep(1.2)  # be polite to the public API
+    return n
+
+
+def fetch_kev(conn, source) -> int:
+    r = requests.get(source["url"], headers=UA_HEADERS, timeout=30)
+    r.raise_for_status()
+    vulns = (r.json() or {}).get("vulnerabilities") or []
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=21)).strftime("%Y-%m-%d")
+    recent = [v for v in vulns if (v.get("dateAdded") or "") >= cutoff]
+    recent.sort(key=lambda v: v.get("dateAdded") or "", reverse=True)
+    n = 0
+    for v in recent[:40]:
+        cve = v.get("cveID") or ""
+        title = f"{cve}: {v.get('vendorProject','')} {v.get('product','')} — {v.get('vulnerabilityName','')}".strip()
+        snippet = strip_html(
+            (v.get("shortDescription") or "")
+            + (" Required action: " + v["requiredAction"] if v.get("requiredAction") else "")
+            + (" Due: " + v["dueDate"] if v.get("dueDate") else ""),
+            420,
+        )
+        _upsert_item(
+            conn, source["id"], cve, title[:300],
+            f"https://nvd.nist.gov/vuln/detail/{cve}",
+            "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+            "CISA KEV", snippet,
+            (v.get("dateAdded") or "") + "T00:00:00Z",
+        )
+        n += 1
+    return n
+
+
+FETCHERS = {"rss": fetch_rss, "reddit": fetch_reddit, "kev": fetch_kev}
+
+
+def prune(conn):
+    """Drop old items that never made it into a brief."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=60)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    conn.execute(
+        """DELETE FROM items WHERE published_at < ?
+           AND id NOT IN (SELECT item_id FROM brief_items)""",
+        (cutoff,),
+    )
+
+
+def collect_all(conn, only_id=None, log=print) -> list[dict]:
+    """Fetch every enabled source once. Returns a per-source summary."""
+    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    lock = open(config.DATA_DIR / "collect.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        log("collect: another run is in progress; skipping")
+        return [{"skipped": "already running"}]
+    results = []
+    try:
+        q = "SELECT * FROM sources WHERE enabled = 1" + (" AND id = ?" if only_id else "") + " ORDER BY id"
+        rows = conn.execute(q, (only_id,) if only_id else ()).fetchall()
+        for source in rows:
+            fetcher = FETCHERS.get(source["kind"])
+            t0 = time.time()
+            try:
+                if not fetcher:
+                    raise ValueError(f"unknown kind {source['kind']!r}")
+                n = fetcher(conn, source)
+                status = f"ok: {n} items"
+                conn.execute(
+                    "UPDATE sources SET last_fetch=?, last_status=?, last_count=? WHERE id=?",
+                    (utcnow(), status, n, source["id"]),
+                )
+                results.append({"source": source["name"], "section": source["section"],
+                                "ok": True, "count": n, "seconds": round(time.time() - t0, 1)})
+            except Exception as exc:  # keep going; record the failure
+                status = f"error: {type(exc).__name__}: {str(exc)[:200]}"
+                conn.execute(
+                    "UPDATE sources SET last_fetch=?, last_status=?, last_count=0 WHERE id=?",
+                    (utcnow(), status, source["id"]),
+                )
+                results.append({"source": source["name"], "section": source["section"],
+                                "ok": False, "error": str(exc)[:200]})
+            conn.commit()
+            log(f"[{source['section']}] {source['name']}: {status}")
+        prune(conn)
+        conn.commit()
+    finally:
+        fcntl.flock(lock, fcntl.LOCK_UN)
+        lock.close()
+    return results
