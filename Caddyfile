@@ -1,4 +1,0 @@
-# --- news-brief	---	---	---	---	---	---	---	---	---
-news.devgnome.com {
-	reverse_proxy dockerhost:9130
-}

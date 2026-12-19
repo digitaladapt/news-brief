@@ -5,10 +5,12 @@ agent from a wide net of RSS feeds, Reddit communities, and CVE bulletins, with 
 web UI for reading and giving feedback that shapes future curation.
 
 * **Site:** https://news.devgnome.com (password login; see `news-brief.env`)
-* **Runs as:** systemd user service `news-brief.service` (host, user `iris`, port 9130)
-  + `nb collect` via iris's crontab every 20 minutes
+* **Production:** `docker/news-brief` repo — compose, Caddyfile, Domainfile, env
+* **CI:** `develop.yaml` + `docker.yaml` at the repo root (workflow drafts) build
+  and push `digitaladapt/news-brief` to Docker Hub via `private/ci`
 * **Data:** `data/news.db` (SQLite)
-* **Secrets:** `news-brief.env` (chmod 600, gitignored)
+* **Secrets:** `news-brief.env` (chmod 600, gitignored here)
+* **Local dev:** `compose.yaml` builds `news-brief:local` on port 9130
 
 ## How it works
 
@@ -52,14 +54,15 @@ bin/nb stats         # per-section counts
 bin/nb serve         # run web + API (what the systemd unit does)
 ```
 
-## Deploy as Docker instead (optional)
+## Deployment
 
-`compose.yaml` + `Dockerfile` are ready for the `/opt/apps` Docker convention
-(caddy `dockerhost:9130` works for both). To switch: `systemctl --user disable --now
-news-brief` (frees port 9130), then `docker compose up -d`.
+This repo is the code half of the two-repo setup. The deploy repo is
+`docker/news-brief` (compose file, `Caddyfile`, `Domainfile`, env, `data/`).
+CI is drafted in `develop.yaml` (main → rolling `develop` tag) and
+`docker.yaml` (`v*.*.*` tag → release + `latest`), to be moved into
+`.gitea/workflows/` after review. Gitea repo variable needed:
+`DOCKERHUB_TARGET = digitaladapt/news-brief`, plus the `DOCKERHUB_USERNAME` /
+`DOCKERHUB_TOKEN` secrets.
 
-## Caddy / DNS
-
-`Caddyfile` + `Domainfile` in this dir add `news.devgnome.com → dockerhost:9130`.
-Run `/opt/apps/caddy/bin/update-caddy-config.sh` (needs docker) to apply. DNS record
-`news.devgnome.com A 192.168.4.203` exists ("managed by zenith").
+`compose.yaml` + `Dockerfile` here are for local development only
+(`docker compose up --build` → `news-brief:local` on :9130).

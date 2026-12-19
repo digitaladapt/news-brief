@@ -1,0 +1,30 @@
+# .dockerignore — keep the build context to what the image needs.
+
+# VCS & CI
+.git
+.gitignore
+.gitea
+.github
+.editorconfig
+
+# Local env / secrets (never bake into the image)
+.env
+.env.*
+news-brief.env
+host.env
+
+# Local runtime state / caches
+.venv
+__pycache__
+*.pyc
+data
+logs
+.pytest_cache
+
+# Deployment files live in docker/news-brief
+compose.yaml
+Caddyfile
+Domainfile
+
+# Docs / metadata
+*.md
