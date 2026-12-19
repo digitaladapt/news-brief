@@ -1,0 +1,26 @@
+# TEMPLATE — move to .gitea/workflows/develop.yaml after review.
+#
+# Push main → build and push the rolling "develop" image tag to Docker Hub.
+# Build is the single Dockerfile at the repo root; the shared workflow's
+# default "action" backend is used (no docker-bake.hcl needed).
+
+name: Push Develop
+
+on:
+  push:
+    branches:
+      - 'main'
+
+jobs:
+  docker:
+    uses: private/ci/.gitea/workflows/docker-publish.yaml@v1
+    with:
+      mode: develop
+      # Passed from repo vars explicitly: `vars` resolution inside a reusable
+      # workflow is not something to rely on across Gitea versions.
+      # Repo variable: DOCKERHUB_TARGET = digitaladapt/news-brief
+      image-target: ${{ vars.DOCKERHUB_TARGET }}
+
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
