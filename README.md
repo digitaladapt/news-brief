@@ -66,3 +66,13 @@ CI is drafted in `develop.yaml` (main → rolling `develop` tag) and
 
 `compose.yaml` + `Dockerfile` here are for local development only
 (`docker compose up --build` → `news-brief:local` on :9130).
+
+## Runtime env
+
+- `NEWS_BRIEF_COLLECT_MINUTES` — built-in collector interval in minutes
+  (`0`/unset = off). The Docker deploy sets `20`; `serve` starts a daemon
+  thread that calls the same `collect_all` as `bin/nb collect` / `/api/collect`.
+- `NTFY_SERVER_URL`, `NTFY_PUBLISH_TOPIC`, `NTFY_TOKEN` — when the first two are
+  set, publishing a brief posts to ntfy directly (headers: `Title`, `Tags`
+  default `hermes-agent`, `Priority` default `3`, `Markdown: yes`).
+  `NOTIFY_SCRIPT` remains the fallback for a host install.

@@ -29,11 +29,35 @@ def cmd_collect(args):
     print(f"done: {ok}/{len(results)} sources ok")
 
 
+def _collect_loop(minutes):
+    """Periodic collection inside the serving process (daemon thread)."""
+    import time
+    from .collect import collect_all
+
+    while True:
+        time.sleep(minutes * 60)
+        try:
+            conn = dbm.init_db()
+            try:
+                results = collect_all(conn, log=lambda *a: print(*a, flush=True))
+                ok = sum(1 for r in results if r.get("ok"))
+                print(f"scheduled collect: {ok}/{len(results)} sources ok", flush=True)
+            finally:
+                conn.close()
+        except Exception as exc:  # keep the thread alive
+            print(f"scheduled collect failed: {type(exc).__name__}: {exc}", flush=True)
+
+
 def cmd_serve(args):
     from .server import create_app
+    import threading
     import waitress
     app = create_app()
-    print(f"news-brief listening on http://{config.HOST}:{config.PORT}")
+    if config.COLLECT_MINUTES > 0:
+        threading.Thread(target=_collect_loop, args=(config.COLLECT_MINUTES,),
+                         daemon=True, name="collector").start()
+        print(f"scheduler: collecting every {config.COLLECT_MINUTES} minutes", flush=True)
+    print(f"news-brief listening on http://{config.HOST}:{config.PORT}", flush=True)
     waitress.serve(app, host=config.HOST, port=config.PORT, threads=8)
 
 
