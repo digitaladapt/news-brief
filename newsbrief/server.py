@@ -6,6 +6,7 @@ import os
 import re
 import sqlite3
 import subprocess
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from urllib.parse import urlparse, urlunparse, parse_qsl, urlencode
@@ -70,6 +71,25 @@ def _norm_link(link):
 
 
 def _notify(message):
+    # preferred: post straight to ntfy (works in the container)
+    if config.NTFY_SERVER_URL and config.NTFY_PUBLISH_TOPIC:
+        try:
+            url = f"{config.NTFY_SERVER_URL}/{config.NTFY_PUBLISH_TOPIC}"
+            headers = {
+                "Title": config.NTFY_TITLE,
+                "Tags": config.NTFY_TAGS,
+                "Priority": config.NTFY_PRIORITY,
+                "Markdown": "yes",
+            }
+            if config.NTFY_TOKEN:
+                headers["Authorization"] = f"Bearer {config.NTFY_TOKEN}"
+            req = urllib.request.Request(url, data=message.encode("utf-8"),
+                                         headers=headers, method="POST")
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                return 200 <= resp.status < 300
+        except Exception:
+            pass
+    # fallback: host-side helper script
     try:
         script = config.NOTIFY_SCRIPT
         if script and os.access(script, os.X_OK):
