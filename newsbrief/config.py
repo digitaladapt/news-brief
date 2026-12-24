@@ -53,3 +53,11 @@ NTFY_PRIORITY = os.environ.get("NTFY_PRIORITY", "3")
 NTFY_TAGS = os.environ.get("NTFY_TAGS", "hermes-agent")
 
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0"
+
+# --- Reddit provider chain (see collect.fetch_reddit) ------------------------
+# Tier 1 (optional): a Reddit "script" app (https://www.reddit.com/prefs/apps) —
+# set REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET to enable the official OAuth API.
+# Tier 2 is Arctic Shift (no auth), tier 3 is a Google News site: fallback.
+REDDIT_CLIENT_ID = os.environ.get("REDDIT_CLIENT_ID", "").strip()
+REDDIT_CLIENT_SECRET = os.environ.get("REDDIT_CLIENT_SECRET", "").strip()
+REDDIT_USER_AGENT = os.environ.get("REDDIT_USER_AGENT", "linux:news-brief:0.2 (personal daily digest)").strip()
