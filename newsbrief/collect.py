@@ -238,40 +238,75 @@ def _store_reddit_posts(conn, source, posts: list[dict]) -> int:
     return n
 
 
+def _reddit_provider_doorman(sub: str) -> list[dict]:
+    """Tier 0: doorman gateway (a signed-in browser session held by that service)."""
+    if not (config.DOORMAN_URL and config.DOORMAN_TOKEN):
+        raise ValueError("doorman not configured")
+    r = requests.get(f"{config.DOORMAN_URL}/api/reddit/r/{sub}/top",
+                     params={"t": "day", "limit": 50},
+                     headers={"Authorization": f"Bearer {config.DOORMAN_TOKEN}",
+                              "Accept": "application/json"},
+                     timeout=90)
+    if r.status_code != 200:
+        raise ValueError(f"doorman HTTP {r.status_code}: {r.text[:100]}")
+    out = []
+    for p in (r.json() or {}).get("posts") or []:
+        if not isinstance(p, dict) or not p.get("title"):
+            continue
+        out.append({
+            "ext_id": "t3_" + str(p.get("id")),
+            "title": p["title"].strip(),
+            "link": p.get("url") or p.get("permalink") or "",
+            "discussion": p.get("permalink"),
+            "author": ("u/" + p["author"]) if p.get("author") else None,
+            "snippet": strip_html(p.get("selftext") or "", 360),
+            "published_at": _iso_from_epoch(p.get("created_utc")),
+            "score": p.get("score"),
+            "num_comments": p.get("num_comments"),
+        })
+    return out
+
+
 def fetch_reddit(conn, source) -> tuple[int, str]:
     """Reddit fetcher with a provider chain.
 
+    Tier 0: doorman gateway — signed-in session (if DOORMAN_URL/TOKEN are set)
     Tier 1: official Reddit OAuth API (if REDDIT_CLIENT_ID/SECRET are set)
     Tier 2: Arctic Shift (no auth, third-party archive API)
     Tier 3: Google News `site:reddit.com/r/<sub>` index (titles/links only)
     Returns (stored_count, provider_name); the provider ends up in the source status.
     """
     sub = source["url"].strip().strip("/").replace("r/", "")
-    candidates = []
+    candidates = []  # (name, fn, shape) — shape: normalized | raw | google
+    if config.DOORMAN_URL and config.DOORMAN_TOKEN:
+        candidates.append(("doorman", _reddit_provider_doorman, "normalized"))
     if config.REDDIT_CLIENT_ID and config.REDDIT_CLIENT_SECRET:
-        candidates.append(("reddit-oauth", _reddit_provider_oauth))
-    candidates += [("arctic-shift", _reddit_provider_arctic), ("google-news", _reddit_provider_google)]
+        candidates.append(("reddit-oauth", _reddit_provider_oauth, "raw"))
+    candidates += [("arctic-shift", _reddit_provider_arctic, "raw"),
+                   ("google-news", _reddit_provider_google, "google")]
     errors = []
-    for name, fn in candidates:
+    for name, fn, shape in candidates:
         try:
             raw = fn(sub)
         except Exception as exc:  # provider failed — try the next tier
             errors.append(f"{name}: {str(exc)[:120]}")
             continue
-        if name == "google-news":
+        if shape == "google":
             posts = [{"ext_id": x["ext_id"], "title": x["title"], "link": x["link"], "discussion": None,
                       "author": None, "snippet": "", "published_at": x.get("published_at"),
                       "score": None, "num_comments": None} for x in raw]
+        elif shape == "normalized":
+            posts = list(raw)
         else:
             posts = [np for np in (_normalise_reddit_post(p) for p in raw) if np]
         if not posts:
             errors.append(f"{name}: no posts")
             continue
-        if name != "google-news":
+        if shape != "google":
             posts.sort(key=lambda p: ((p.get("score") or 0) + 2 * (p.get("num_comments") or 0)), reverse=True)
         posts = posts[:REDDIT_KEEP_PER_SUB]
         n = _store_reddit_posts(conn, source, posts)
-        time.sleep(0.5 if name == "google-news" else 1.0)  # be polite
+        time.sleep(0.5 if shape == "google" else 1.0)  # be polite
         return n, name
     raise ValueError("all reddit providers failed — " + " | ".join(errors))
 
