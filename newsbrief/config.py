@@ -61,3 +61,9 @@ USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/1
 REDDIT_CLIENT_ID = os.environ.get("REDDIT_CLIENT_ID", "").strip()
 REDDIT_CLIENT_SECRET = os.environ.get("REDDIT_CLIENT_SECRET", "").strip()
 REDDIT_USER_AGENT = os.environ.get("REDDIT_USER_AGENT", "linux:news-brief:0.2 (personal daily digest)").strip()
+
+# --- Doorman gateway (logged-in fetch service) --------------------------------
+# Tier 0 of the Reddit chain: GET {DOORMAN_URL}/api/reddit/r/<sub>/top uses the
+# signed-in browser session held by the doorman service. Enabled when both are set.
+DOORMAN_URL = os.environ.get("DOORMAN_URL", "").rstrip("/")
+DOORMAN_TOKEN = os.environ.get("DOORMAN_TOKEN", "").strip()
